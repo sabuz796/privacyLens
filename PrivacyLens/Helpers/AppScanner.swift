@@ -9,8 +9,19 @@ enum AppScanner {
             URL(fileURLWithPath: "/System/Applications"),
             home.appendingPathComponent("Applications"),
         ]
-        // Utilities live one level below the system roots.
-        return roots.flatMap { [$0, $0.appendingPathComponent("Utilities")] }
+        // Utilities, and the folders some apps install into, are one level below.
+        return roots.flatMap { root in [root] + contents(of: root).filter { $0.hasDirectoryPath && $0.pathExtension != "app" } }
+    }
+
+    /// Hidden items too: macOS marks Safari's entry in Applications as hidden.
+    private static func contents(of directory: URL) -> [URL] {
+        (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+    }
+
+    /// The name Finder shows ("Voice Memos", not "VoiceMemos"), minus ".app" if it shows extensions.
+    static func displayName(of app: URL) -> String {
+        let name = FileManager.default.displayName(atPath: app.path)
+        return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
     }
 
     static func scanInstalledApps() -> [InstalledApp] {
@@ -18,12 +29,7 @@ enum AppScanner {
         let ownBundleID = Bundle.main.bundleIdentifier
 
         for directory in directories {
-            let contents = (try? FileManager.default.contentsOfDirectory(
-                at: directory,
-                includingPropertiesForKeys: nil,
-                options: [.skipsHiddenFiles])) ?? []
-
-            for url in contents where url.pathExtension == "app" {
+            for url in contents(of: directory) where url.pathExtension == "app" {
                 guard let app = makeApp(from: url), app.bundleID != ownBundleID else { continue }
                 if byBundleID[app.bundleID] == nil {
                     byBundleID[app.bundleID] = app // first directory wins
@@ -40,10 +46,6 @@ enum AppScanner {
         guard let bundle = Bundle(url: url),
               let bundleID = bundle.bundleIdentifier, !bundleID.isEmpty else { return nil }
 
-        let name = (bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
-            ?? (bundle.object(forInfoDictionaryKey: "CFBundleName") as? String)
-            ?? url.deletingPathExtension().lastPathComponent
-
-        return InstalledApp(bundleID: bundleID, name: name, path: url)
+        return InstalledApp(bundleID: bundleID, name: displayName(of: url), path: url)
     }
 }

@@ -8,12 +8,17 @@ extension Notification.Name {
 ///
 /// RAM/CPU budget: background monitoring is one `stat` per 2 s; a full
 /// rescan (directory walk + SQLite reads, off the main thread) happens only
-/// when the TCC database actually changed on disk or the user asks for it.
+/// when TCC.db actually changed on disk or the user asks for it. A change to
+/// locationd's file alone re-reads just that file.
 @MainActor
 final class AppListViewModel: ObservableObject {
     @Published private(set) var entries: [AppEntry] = []
     @Published private(set) var hasFullDiskAccess = TCCDatabase.hasFullDiskAccess
     @Published private(set) var isLoading = false
+    /// The permission list is there but couldn't be read, so `entries` say nothing.
+    @Published private(set) var readFailed = false
+    /// False on macOS 27+: Camera, Microphone… can't be read (see TCCDatabase.hasUserDatabase).
+    @Published private(set) var userDatabaseAvailable = true
     /// Drives the "list updated" toast after a background change.
     @Published var changeAnnouncement: String?
 
@@ -22,6 +27,10 @@ final class AppListViewModel: ObservableObject {
     private var tccPollTimer: Timer?
     private var refreshObserver: NSObjectProtocol?
     private var lastKnownModification: Date?
+    private var lastKnownLocationModification: Date?
+    /// From the last full read, so a location-only change needs no rescan.
+    private var apps: [InstalledApp] = []
+    private var records: [TCCRecord]?
 
     init() {
         refreshObserver = NotificationCenter.default.addObserver(
@@ -30,7 +39,7 @@ final class AppListViewModel: ObservableObject {
             Task { await self?.refresh() }
         }
         startTCCPolling()
-        Task { await refresh(announceChange: false) }
+        Task { await refresh(announce: false) }
     }
 
     deinit {
@@ -43,7 +52,7 @@ final class AppListViewModel: ObservableObject {
     func filteredEntries(matching searchText: String, withFilter filter: PermissionService?) -> [AppEntry] {
         var result = entries
         if let filter {
-            result = result.filter { $0.statuses[filter] == .authorized }
+            result = result.filter { $0.statuses[filter]?.isGranted == true }
         }
         let query = searchText.trimmingCharacters(in: .whitespaces).lowercased()
         if !query.isEmpty {
@@ -57,61 +66,58 @@ final class AppListViewModel: ObservableObject {
     /// Called when the window becomes key — cheap dedup: rescans only if
     /// the TCC database actually changed since the last load.
     func refreshIfTCCChanged() {
-        guard hasFullDiskAccess, !isLoading,
-              let modified = TCCDatabase.modificationDate,
-              modified != lastKnownModification else { return }
-        Task { await refresh(announceChange: true) }
+        guard hasFullDiskAccess, !isLoading else { return }
+        if let modified = TCCDatabase.modificationDate, modified != lastKnownModification {
+            Task { await refresh(announce: false) }
+        } else if let modified = TCCDatabase.locationModificationDate, modified != lastKnownLocationModification {
+            refreshLocation()
+        }
+    }
+
+    /// Re-reads only locationd's small file and reuses the last apps and TCC rows.
+    private func refreshLocation() {
+        lastKnownLocationModification = TCCDatabase.locationModificationDate
+        show(locationClients: TCCDatabase.locationClientAuthorization(), announce: false)
     }
 
     /// Manual refresh (button, ⌘R): always acknowledged with a toast, so the
     /// click feels answered even when nothing changed.
     func refresh() async {
-        await refresh(announceChange: true)
+        await refresh(announce: true)
     }
 
-    private func refresh(announceChange: Bool) async {
+    /// Full read: app folders, both TCC databases and the location file.
+    private func refresh(announce: Bool) async {
         guard !isLoading else { return }
         isLoading = true
         let clock = ContinuousClock()
         let start = clock.now
+        // Before reading: a change made during the read is then picked up next time.
+        lastKnownModification = TCCDatabase.modificationDate
+        lastKnownLocationModification = TCCDatabase.locationModificationDate
 
         // Heavy work off the main thread: directory scans + SQLite reads.
-        let snapshot = await Task.detached(priority: .userInitiated) { () -> ([InstalledApp], [TCCRecord], [String: PermissionStatus]) in
+        let snapshot = await Task.detached(priority: .userInitiated) { () -> ([InstalledApp], [TCCRecord]?, [String: PermissionStatus]?, Bool) in
             (
                 AppScanner.scanInstalledApps(),
                 TCCDatabase.fetchRecords(),
-                TCCDatabase.locationClientAuthorization()
+                TCCDatabase.locationClientAuthorization(),
+                TCCDatabase.hasUserDatabase
             )
         }.value
 
-        let (apps, records, locationClients) = snapshot
+        let (scannedApps, scannedRecords, locationClients, userDatabase) = snapshot
+        apps = scannedApps
+        records = scannedRecords
+        userDatabaseAvailable = userDatabase
         hasFullDiskAccess = TCCDatabase.hasFullDiskAccess
-        lastKnownModification = TCCDatabase.modificationDate
+        let failedBefore = readFailed
+        readFailed = hasFullDiskAccess && records == nil
+        // A first failure may be a write in progress: read again at the next poll.
+        // Only once, so a lasting failure doesn't rescan every 2 s.
+        if readFailed && !failedBefore { lastKnownModification = nil }
 
-        entries = apps.map { app in
-            let permissions: ResolvedPermissions
-            if hasFullDiskAccess {
-                permissions = PermissionResolver.resolve(
-                    for: app,
-                    records: records,
-                    locationClients: locationClients
-                )
-            } else {
-                // Without Full Disk Access there is no data; the UI explains what to grant.
-                permissions = ResolvedPermissions()
-            }
-            return AppEntry(app: app, permissions: permissions)
-        }
-
-        if announceChange {
-            changeAnnouncement = "List updated"
-            toastDismissTask?.cancel()
-            toastDismissTask = Task { [weak self] in
-                try? await Task.sleep(nanoseconds: 3_000_000_000)
-                guard !Task.isCancelled else { return }
-                self?.changeAnnouncement = nil
-            }
-        }
+        show(locationClients: locationClients, announce: announce)
 
         // Keep the spinner alive at least ~350 ms so a manual refresh is
         // always visibly acknowledged, even on an instant scan.
@@ -124,8 +130,39 @@ final class AppListViewModel: ObservableObject {
         startFDAPollingIfNeeded()
     }
 
-    /// Live monitoring: one `stat` every 2 s — negligible cost. The moment
-    /// TCC.db's modification date moves, the list rescans and a toast appears.
+    /// Builds `entries` from the last read. Without `announce`, the toast
+    /// appears only if something in the list changed.
+    private func show(locationClients: [String: PermissionStatus]?, announce: Bool) {
+        let previous = entries
+        entries = apps.map { app in
+            let permissions: ResolvedPermissions
+            if hasFullDiskAccess, let records {
+                permissions = PermissionResolver.resolve(
+                    for: app,
+                    records: records,
+                    locationClients: locationClients,
+                    userDatabaseAvailable: userDatabaseAvailable
+                )
+            } else {
+                // No data: the UI explains what to grant, or that reading failed.
+                permissions = ResolvedPermissions()
+            }
+            return AppEntry(app: app, permissions: permissions)
+        }
+
+        if !readFailed, announce || (!previous.isEmpty && entries != previous) {
+            changeAnnouncement = "List updated"
+            toastDismissTask?.cancel()
+            toastDismissTask = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                guard !Task.isCancelled else { return }
+                self?.changeAnnouncement = nil
+            }
+        }
+    }
+
+    /// Live monitoring: a few `stat`s every 2 s — negligible cost. The moment a
+    /// modification date moves, the list rescans; a toast appears if it changed.
     private func startTCCPolling() {
         guard tccPollTimer == nil else { return }
         let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in

@@ -7,8 +7,10 @@ extension PermissionStatus {
         switch self {
         case .authorized: return "Granted"
         case .denied: return "Denied"
+        case .limited: return "Limited"
         case .notRequested: return "Not Requested"
         case .unknown: return "Unknown"
+        case .unavailable: return "Can't Read"
         }
     }
 
@@ -16,8 +18,10 @@ extension PermissionStatus {
         switch self {
         case .authorized: return "checkmark.circle.fill"
         case .denied: return "xmark.circle.fill"
+        case .limited: return "circle.lefthalf.filled"
         case .notRequested: return "minus.circle"
         case .unknown: return "questionmark.circle.fill"
+        case .unavailable: return "eye.slash"
         }
     }
 
@@ -25,8 +29,10 @@ extension PermissionStatus {
         switch self {
         case .authorized: return .green
         case .denied: return .red
+        case .limited: return .orange
         case .notRequested: return .gray
         case .unknown: return .orange
+        case .unavailable: return .gray
         }
     }
 

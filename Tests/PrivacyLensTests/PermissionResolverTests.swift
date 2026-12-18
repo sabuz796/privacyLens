@@ -18,7 +18,7 @@ final class PermissionResolverTests: XCTestCase {
         XCTAssertEqual(PermissionResolver.status(forAuthValue: 2), .authorized)
         XCTAssertEqual(PermissionResolver.status(forAuthValue: 0), .denied)
         XCTAssertEqual(PermissionResolver.status(forAuthValue: 1), .unknown) // legacy one-shot
-        XCTAssertEqual(PermissionResolver.status(forAuthValue: 3), .unknown) // limited (Photos)
+        XCTAssertEqual(PermissionResolver.status(forAuthValue: 3), .limited) // some photos
     }
 
     // MARK: client matching
@@ -77,6 +77,17 @@ final class PermissionResolverTests: XCTestCase {
         XCTAssertEqual(resolved.statuses[.camera], .authorized)
     }
 
+    func testDateBelongsToTheShownStatus() {
+        let service = "kTCCServiceCamera", allowed: Int64 = 1_600_000_000, denied: Int64 = 1_700_000_000
+        let records = [
+            TCCRecord(service: service, client: "com.example.Foo", authValue: 2, lastModified: allowed),
+            TCCRecord(service: service, client: "/Applications/Foo.app/Contents/MacOS/Foo", authValue: 0, lastModified: denied),
+        ]
+        let resolved = PermissionResolver.resolve(for: app, records: records, locationClients: [:])
+        XCTAssertEqual(resolved.statuses[.camera], .authorized)
+        XCTAssertEqual(resolved.timestamps[.camera], Date(timeIntervalSince1970: TimeInterval(allowed)))
+    }
+
     func testResolveAllDeniedWins() {
         let records = [
             record(service: "kTCCServiceCamera", client: "com.example.Foo", auth: 0),
@@ -92,10 +103,41 @@ final class PermissionResolverTests: XCTestCase {
         XCTAssertEqual(resolved.statuses[.location], .authorized)
     }
 
+    func testUnreadableLocationListIsNotNotRequested() {
+        let resolved = PermissionResolver.resolve(for: app, records: [], locationClients: nil)
+        XCTAssertEqual(resolved.statuses[.location], .unavailable)
+        XCTAssertNil(TCCDatabase.locationClientAuthorization(at: "/nonexistent.plist"))
+    }
+
+    func testLimitedPhotosAccess() {
+        let records = [record(service: "kTCCServicePhotos", client: "com.example.Foo", auth: 3)]
+        let resolved = PermissionResolver.resolve(for: app, records: records, locationClients: [:])
+        XCTAssertEqual(resolved.statuses[.photos], .limited)
+        XCTAssertEqual(AppEntry(app: app, permissions: resolved).grantedCount, 1)
+        XCTAssertTrue(PermissionStatus.limited.isGranted) // the Photos filter and row icons include it
+        XCTAssertFalse(PermissionStatus.unavailable.isGranted)
+    }
+
+    /// Safari's entry in Applications is marked hidden, and every Mac has Safari.
+    func testScannerFindsSafari() {
+        XCTAssertTrue(AppScanner.scanInstalledApps().contains { $0.bundleID == "com.apple.Safari" })
+    }
+
     func testResolveUntouchedServicesAreNotRequested() {
         let resolved = PermissionResolver.resolve(for: app, records: [], locationClients: [:])
         XCTAssertEqual(resolved.statuses.count, PermissionService.allCases.count)
         XCTAssertTrue(resolved.statuses.values.allSatisfy { $0 == .notRequested })
+    }
+
+    func testMissingUserDatabaseMarksUserScopedUnavailable() {
+        let records = [record(service: "kTCCServiceAccessibility", client: "com.example.Foo", auth: 2)]
+        let resolved = PermissionResolver.resolve(
+            for: app, records: records, locationClients: [:], userDatabaseAvailable: false)
+        XCTAssertEqual(resolved.statuses[.camera], .unavailable)
+        XCTAssertEqual(resolved.statuses[.microphone], .unavailable)
+        XCTAssertEqual(resolved.statuses[.accessibility], .authorized)   // system DB still read
+        XCTAssertEqual(resolved.statuses[.screenRecording], .notRequested) // system DB, no row
+        XCTAssertEqual(resolved.statuses[.location], .notRequested)       // locationd, not TCC
     }
 
     // MARK: risk level

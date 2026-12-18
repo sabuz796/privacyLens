@@ -49,7 +49,7 @@ struct AppEntry: Identifiable, Hashable {
     var statuses: [PermissionService: PermissionStatus] { permissions.statuses }
 
     var grantedCount: Int {
-        statuses.values.filter { $0 == .authorized }.count
+        statuses.values.filter(\.isGranted).count
     }
 
     /// Dangerous *combinations* of granted permissions:

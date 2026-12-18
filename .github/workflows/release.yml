@@ -12,12 +12,44 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Check files for private information
+        run: ./Scripts/check_private_info.sh
 
       - name: Unit tests (gate the release)
         run: swift test
 
+      - name: Load the signing certificate
+        env:
+          SIGNING_CERTIFICATE: ${{ secrets.SIGNING_CERTIFICATE }}
+          SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.SIGNING_CERTIFICATE_PASSWORD }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          for name in SIGNING_CERTIFICATE SIGNING_CERTIFICATE_PASSWORD SPARKLE_PRIVATE_KEY; do
+            [ -n "${!name}" ] || { echo "::error::The $name secret is missing. See \"Releasing\" in README.md."; exit 1; }
+          done
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          PASSWORD="$(uuidgen)"
+          base64 --decode <<< "$SIGNING_CERTIFICATE" > "$RUNNER_TEMP/signing.p12"
+          security create-keychain -p "$PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/signing.p12" -k "$KEYCHAIN" -P "$SIGNING_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/signing.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+
       - name: Build app + package DMG
+        env:
+          VERSION: ${{ github.ref_name }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: ./Scripts/package_release.sh Release
+
+      - name: Check the built app for private information
+        run: ./Scripts/check_private_info.sh --app build.noindex/Build/Products/Release/PrivacyLens.app
 
       - name: Publish GitHub Release
         env:
@@ -29,10 +61,10 @@ jobs:
           PRERELEASE=""
           case "$GITHUB_REF_NAME" in *-*) PRERELEASE="--prerelease" ;; esac
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" PrivacyLens.dmg PrivacyLens.dmg.sha256 --clobber
+            gh release upload "$GITHUB_REF_NAME" PrivacyLens.dmg PrivacyLens.dmg.sha256 appcast.xml --clobber
           else
             gh release create "$GITHUB_REF_NAME" \
-              PrivacyLens.dmg PrivacyLens.dmg.sha256 \
+              PrivacyLens.dmg PrivacyLens.dmg.sha256 appcast.xml \
               --title "$GITHUB_REF_NAME" \
               --notes "SHA-256 (\`PrivacyLens.dmg\`): \`$SHA\`" \
               --generate-notes \

@@ -10,16 +10,21 @@ cd "$(dirname "$0")/.."
 CONFIG="${1:-Debug}"
 APP_NAME="PrivacyLens"
 
+# Counts as the last release, so the app only offers releases that are newer.
+VERSION="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo v1.0.0)"
+
 echo "==> Building ($CONFIG)…"
-if ! xcodebuild -project "$APP_NAME.xcodeproj" -target "$APP_NAME" \
-      -configuration "$CONFIG" build | grep -q "BUILD SUCCEEDED"; then
+if ! xcodebuild -project "$APP_NAME.xcodeproj" -scheme "$APP_NAME" \
+      -destination "generic/platform=macOS" -derivedDataPath build.noindex \
+      -configuration "$CONFIG" build \
+      MARKETING_VERSION="${VERSION#v}" CURRENT_PROJECT_VERSION="${VERSION#v}" | grep -q "BUILD SUCCEEDED"; then
     echo "❌ Build failed — run again without piping to see errors."
     exit 1
 fi
 
 echo "==> Refreshing /Applications/$APP_NAME.app…"
 killall "$APP_NAME" 2>/dev/null || true
-ditto "build.noindex/$CONFIG/$APP_NAME.app" "/Applications/$APP_NAME.app"
+ditto "build.noindex/Build/Products/$CONFIG/$APP_NAME.app" "/Applications/$APP_NAME.app"
 
 echo "==> Launching…"
 open "/Applications/$APP_NAME.app"

@@ -5,6 +5,7 @@ import PackageDescription
 
 let package = Package(
     name: "PrivacyLens",
+    platforms: [.macOS(.v14)], // matches the app target; CoreAudio process API needs 14+
     targets: [
         .target(
             name: "PrivacyLens",

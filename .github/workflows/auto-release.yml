@@ -1,31 +1,26 @@
-name: Auto Release
+name: New Release
 
-# Push code to main -> tests -> patch version bump -> DMG -> GitHub Release
-# -> Homebrew cask bump. Fully automatic, no tags to remember.
-#
-# Only fires when app code changes (README-only edits don't cut releases).
-# Put `[skip release]` in the commit message to push quietly.
+# Started by hand, so pushing only saves and tests (ci.yml):
+#   Actions -> New Release -> Run workflow, or `gh workflow run auto-release.yml`
+# Then: tests -> patch version bump -> DMG -> GitHub Release -> Homebrew cask bump.
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "PrivacyLens/**"
-      - "PrivacyLens.xcodeproj/**"
-      - "Package.swift"
-      - "Scripts/package_release.sh"
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
   auto-release:
-    if: ${{ !contains(github.event.head_commit.message, '[skip release]') }}
+    if: github.ref == 'refs/heads/main'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+
+      - name: Check files for private information
+        run: ./Scripts/check_private_info.sh
 
       - name: Unit tests (gate the release)
         run: swift test
@@ -35,6 +30,11 @@ jobs:
         run: |
           set -euo pipefail
           LAST="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo v1.0.0)"
+          # Installed copies would be offered an "update" with nothing in it.
+          if git diff --quiet "$LAST" HEAD -- PrivacyLens PrivacyLens.xcodeproj Package.swift Config; then
+            echo "::error::No app changes since $LAST, so there is nothing to release."
+            exit 1
+          fi
           BASE="${LAST#v}"
           MAJOR="$(echo "$BASE" | cut -d. -f1)"; MAJOR="${MAJOR:-1}"
           MINOR="$(echo "$BASE" | cut -d. -f2)"; MINOR="${MINOR:-0}"
@@ -43,8 +43,35 @@ jobs:
           echo "next=$NEXT" >> "$GITHUB_OUTPUT"
           echo "Next version: $NEXT (from $LAST)"
 
+      - name: Load the signing certificate
+        env:
+          SIGNING_CERTIFICATE: ${{ secrets.SIGNING_CERTIFICATE }}
+          SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.SIGNING_CERTIFICATE_PASSWORD }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          for name in SIGNING_CERTIFICATE SIGNING_CERTIFICATE_PASSWORD SPARKLE_PRIVATE_KEY; do
+            [ -n "${!name}" ] || { echo "::error::The $name secret is missing. See \"Releasing\" in README.md."; exit 1; }
+          done
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          PASSWORD="$(uuidgen)"
+          base64 --decode <<< "$SIGNING_CERTIFICATE" > "$RUNNER_TEMP/signing.p12"
+          security create-keychain -p "$PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/signing.p12" -k "$KEYCHAIN" -P "$SIGNING_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/signing.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+
       - name: Build app + package DMG
+        env:
+          VERSION: ${{ steps.version.outputs.next }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: ./Scripts/package_release.sh Release
+
+      - name: Check the built app for private information
+        run: ./Scripts/check_private_info.sh --app build.noindex/Build/Products/Release/PrivacyLens.app
 
       - name: Publish GitHub Release
         env:
@@ -57,7 +84,7 @@ jobs:
           git tag "$NEXT"
           git push origin "$NEXT"
           gh release create "$NEXT" \
-            PrivacyLens.dmg PrivacyLens.dmg.sha256 \
+            PrivacyLens.dmg PrivacyLens.dmg.sha256 appcast.xml \
             --title "$NEXT" \
             --notes "SHA-256 (\`PrivacyLens.dmg\`): \`$SHA\`" \
             --generate-notes

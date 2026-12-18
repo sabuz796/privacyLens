@@ -7,11 +7,14 @@ cask "privacylens" do
   desc "See every installed app's privacy permissions in one searchable list"
   homepage "https://github.com/sabuz796/privacyLens"
 
+  auto_updates true
   depends_on macos: :sonoma
 
   app "PrivacyLens.app"
 
   zap trash: [
+    "~/Library/Caches/com.privacylens.app",
+    "~/Library/HTTPStorages/com.privacylens.app",
     "~/Library/Preferences/com.privacylens.app.plist",
     "~/Library/Saved Application State/com.privacylens.app.savedState",
   ]

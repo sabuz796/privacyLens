@@ -18,26 +18,44 @@ enum TCCDatabase {
     static let userPath = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/com.apple.TCC/TCC.db")
         .path
+    /// Location permissions, kept by locationd.
+    static let locationPath = "/var/db/locationd/clients.plist"
 
     /// Reading the system TCC database is the definitive Full Disk Access test.
     static var hasFullDiskAccess: Bool {
         FileManager.default.isReadableFile(atPath: systemPath)
     }
 
-    /// Newest modification date across both TCC databases — the cheap
-    /// (single-`stat`) change signal used for live monitoring.
-    static var modificationDate: Date? {
-        [systemPath, userPath].compactMap {
-            try? FileManager.default.attributesOfItem(atPath: $0)[.modificationDate] as? Date
-        }.max()
+    /// False on macOS 27+, which no longer keeps a per-user TCC.db: Camera,
+    /// Microphone, Contacts… can't be read there. (Without Full Disk Access
+    /// this is also false, but then no data is shown at all.)
+    static var hasUserDatabase: Bool {
+        FileManager.default.fileExists(atPath: userPath)
     }
 
-    /// Reads both databases and merges their rows. An unreadable database
-    /// (e.g. no Full Disk Access) simply contributes no records.
-    static func fetchRecords() -> [TCCRecord] {
+    /// Newest modification date across both TCC databases — the cheap
+    /// (one `stat` each) change signal used for live monitoring.
+    static var modificationDate: Date? {
+        [systemPath, userPath].compactMap(modificationDate(of:)).max()
+    }
+
+    /// Kept apart: locationd rewrites its file often, even when nothing changed.
+    static var locationModificationDate: Date? {
+        modificationDate(of: locationPath)
+    }
+
+    private static func modificationDate(of path: String) -> Date? {
+        try? FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date
+    }
+
+    /// Reads both databases and merges their rows. A database we have no access
+    /// to contributes no records; nil means one that should be readable wasn't,
+    /// which must not look like "no app has any permission".
+    static func fetchRecords() -> [TCCRecord]? {
         var records: [TCCRecord] = []
         for path in [systemPath, userPath] where FileManager.default.isReadableFile(atPath: path) {
-            records.append(contentsOf: readDatabase(at: path))
+            guard let rows = readDatabase(at: path) else { return nil }
+            records.append(contentsOf: rows)
         }
         return records
     }
@@ -48,11 +66,9 @@ enum TCCDatabase {
     ///   `Authorized == false` → denied
     ///   no `Authorized` key   → registered with locationd, never decided
     /// Entries marked `SuppressShowingInSettings` are hidden from System
-    /// Settings, so they're skipped here too.
-    static func locationClientAuthorization() -> [String: PermissionStatus] {
-        let path = "/var/db/locationd/clients.plist"
-        guard FileManager.default.isReadableFile(atPath: path),
-              let plist = NSDictionary(contentsOfFile: path) as? [String: Any] else { return [:] }
+    /// Settings, so they're skipped here too. Nil if the file can't be read.
+    static func locationClientAuthorization(at path: String = locationPath) -> [String: PermissionStatus]? {
+        guard let plist = NSDictionary(contentsOfFile: path) as? [String: Any] else { return nil }
 
         var result: [String: PermissionStatus] = [:]
         for (key, value) in plist {
@@ -93,30 +109,34 @@ enum TCCDatabase {
         return date < Date() && date > Date(timeIntervalSinceReferenceDate: 0) ? date : nil
     }
 
-    private static func readDatabase(at path: String) -> [TCCRecord] {
+    /// Nil if it can't be read to the end: locked, damaged, or a new format.
+    static func readDatabase(at path: String) -> [TCCRecord]? {
         var db: OpaquePointer?
         guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
             sqlite3_close(db)
-            return []
+            return nil
         }
         defer { sqlite3_close(db) }
+        sqlite3_busy_timeout(db, 1_000) // macOS may be writing to it
 
         let sql = "SELECT service, client, auth_value, last_modified FROM access"
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
-            return []
+            return nil
         }
         defer { sqlite3_finalize(statement) }
 
         var records: [TCCRecord] = []
-        while sqlite3_step(statement) == SQLITE_ROW {
+        var result = sqlite3_step(statement)
+        while result == SQLITE_ROW {
             let service = stringColumn(statement, 0) ?? ""
             let client = stringColumn(statement, 1) ?? ""
             let authValue = sqlite3_column_int(statement, 2)
             let lastModified = Int64(sqlite3_column_int64(statement, 3))
             records.append(TCCRecord(service: service, client: client, authValue: authValue, lastModified: lastModified))
+            result = sqlite3_step(statement)
         }
-        return records
+        return result == SQLITE_DONE ? records : nil
     }
 
     private static func stringColumn(_ statement: OpaquePointer?, _ index: Int32) -> String? {

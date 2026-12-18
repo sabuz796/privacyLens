@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		PS0000000000000000000012 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = PS0000000000000000000011 /* Sparkle */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		PS0000000000000000000002 /* PrivacyLens.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PrivacyLens.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -25,6 +29,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				PS0000000000000000000012 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -67,6 +72,7 @@
 			);
 			name = PrivacyLens;
 			packageProductDependencies = (
+				PS0000000000000000000011 /* Sparkle */,
 			);
 			productName = PrivacyLens;
 			productReference = PS0000000000000000000002 /* PrivacyLens.app */;
@@ -96,6 +102,9 @@
 			);
 			mainGroup = PS0000000000000000000004;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				PS0000000000000000000010 /* XCRemoteSwiftPackageReference "Sparkle" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = PS0000000000000000000005 /* Products */;
 			projectDirPath = "";
@@ -149,7 +158,6 @@
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
-				SYMROOT = build.noindex;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = macosx;
@@ -177,7 +185,6 @@
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
-				SYMROOT = build.noindex;
 				MTL_FAST_MATH = YES;
 				SDKROOT = macosx;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -189,6 +196,7 @@
 		PS000000000000000000000E /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/PrivacyLens.entitlements;
 				CODE_SIGN_STYLE = Manual;
 				ENABLE_HARDENED_RUNTIME = YES;
 				CODE_SIGN_IDENTITY = "PrivacyLens Dev";
@@ -196,13 +204,17 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = PrivacyLens;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSCameraUsageDescription = "PrivacyLens shows which apps have camera access. Camera state is read from Apple's privacy database; PrivacyLens never uses the camera.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "PrivacyLens shows which apps have microphone access. Microphone state is read from Apple's privacy database; PrivacyLens never uses the microphone.";
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.privacylens.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SPARKLE_FEED_URL = "https://github.com/sabuz796/privacyLens/releases/latest/download/appcast.xml";
+				SPARKLE_PUBLIC_KEY = "CrCSu7uzg5jJxnqCMzoVe6CKYYV2kszridR0Ew4A2Qo=";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 			};
 			name = Debug;
@@ -210,6 +222,8 @@
 		PS000000000000000000000F /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
+				CODE_SIGN_ENTITLEMENTS = Config/PrivacyLens.entitlements;
 				CODE_SIGN_STYLE = Manual;
 				ENABLE_HARDENED_RUNTIME = YES;
 				CODE_SIGN_IDENTITY = "PrivacyLens Dev";
@@ -217,13 +231,17 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = PrivacyLens;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSCameraUsageDescription = "PrivacyLens shows which apps have camera access. Camera state is read from Apple's privacy database; PrivacyLens never uses the camera.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "PrivacyLens shows which apps have microphone access. Microphone state is read from Apple's privacy database; PrivacyLens never uses the microphone.";
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.privacylens.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SPARKLE_FEED_URL = "https://github.com/sabuz796/privacyLens/releases/latest/download/appcast.xml";
+				SPARKLE_PUBLIC_KEY = "CrCSu7uzg5jJxnqCMzoVe6CKYYV2kszridR0Ew4A2Qo=";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 			};
 			name = Release;
@@ -250,6 +268,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		PS0000000000000000000010 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = exactVersion;
+				version = 2.11.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		PS0000000000000000000011 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = PS0000000000000000000010 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = PS0000000000000000000007 /* Project object */;
 }

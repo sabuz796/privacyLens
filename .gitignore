@@ -9,6 +9,7 @@ DerivedData/
 *.xcuserstate
 *.zip
 *.dmg
+appcast.xml
 
 # ⚠️ Code signing private material — NEVER commit these
 *.pem
@@ -19,5 +20,9 @@ DerivedData/
 # Agent skills (local per AGENTS.md; reinstall: see AGENTS.md)
 .agents/
 .claude/
+.unslop-anything/
 *.xcodeproj/project.xcworkspace/xcuserdata/
 .build/
+
+# Launch video renders (/brag)
+brag-output/

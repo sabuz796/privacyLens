@@ -13,13 +13,15 @@ enum PermissionResolver {
         switch value {
         case 2: return .authorized
         case 0: return .denied
+        case 3: return .limited
         default: return .unknown
         }
     }
 
     static func resolve(for app: InstalledApp,
                         records: [TCCRecord],
-                        locationClients: [String: PermissionStatus]) -> ResolvedPermissions {
+                        locationClients: [String: PermissionStatus]?,
+                        userDatabaseAvailable: Bool = true) -> ResolvedPermissions {
         var resolved = ResolvedPermissions()
         let mine = Dictionary(grouping: records.filter { isClient($0.client, of: app) }, by: \.service)
 
@@ -30,15 +32,21 @@ enum PermissionResolver {
                     resolved.statuses[service] = .authorized
                 } else if rowStatuses.allSatisfy({ $0 == .denied }) {
                     resolved.statuses[service] = .denied
+                } else if rowStatuses.contains(.limited) {
+                    resolved.statuses[service] = .limited
                 } else {
                     resolved.statuses[service] = .unknown
                 }
-                // Most recent row wins — a permission can be granted, revoked, re-granted.
+                // The latest row that says what we show, so the date belongs to the status.
                 resolved.timestamps[service] = rows
+                    .filter { status(forAuthValue: $0.authValue) == resolved.statuses[service] }
                     .compactMap { TCCDatabase.date(fromLastModified: $0.lastModified) }
                     .max()
-            } else if service == .location, let locationStatus = locationClients[app.bundleID] {
-                resolved.statuses[service] = locationStatus
+            } else if service == .location {
+                resolved.statuses[service] = locationClients.map { $0[app.bundleID] ?? .notRequested } ?? .unavailable
+            } else if service.isUserScoped && !userDatabaseAvailable {
+                // No row because there's no database to read, not because nobody asked.
+                resolved.statuses[service] = .unavailable
             } else {
                 resolved.statuses[service] = .notRequested
             }

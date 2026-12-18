@@ -1,7 +1,7 @@
 import Foundation
 
 /// A macOS privacy permission (TCC service) that PrivacyLens tracks.
-enum PermissionService: String, CaseIterable, Identifiable, Hashable {
+enum PermissionService: String, CaseIterable, Identifiable, Hashable, Codable {
     case fullDiskAccess
     case camera
     case microphone
@@ -106,6 +106,15 @@ enum PermissionService: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
+    /// Stored in the per-user TCC database. macOS 27 removed that file, so
+    /// these can no longer be read by any app.
+    var isUserScoped: Bool {
+        switch self {
+        case .fullDiskAccess, .screenRecording, .accessibility, .location: return false
+        default: return true
+        }
+    }
+
     /// Deep link into System Settings → Privacy & Security via
     /// `x-apple.systempreferences:` URLs (the official URL scheme Apple exposes).
     var settingsURL: URL {
@@ -117,6 +126,13 @@ enum PermissionService: String, CaseIterable, Identifiable, Hashable {
 enum PermissionStatus: Hashable {
     case authorized
     case denied
+    /// Only some items, such as selected photos.
+    case limited
     case notRequested
     case unknown
+    /// Where the permission is kept can't be read, for most because this macOS version hides it.
+    case unavailable
+
+    /// Allowed, for everything or only some items.
+    var isGranted: Bool { self == .authorized || self == .limited }
 }

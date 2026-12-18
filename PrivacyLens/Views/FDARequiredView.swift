@@ -13,7 +13,7 @@ struct FDARequiredView: View {
             VStack(spacing: 6) {
                 Text("Full Disk Access Needed")
                     .font(.title2.weight(.semibold))
-                Text("PrivacyLens shows permissions by reading Apple's privacy database (TCC.db). macOS protects that database behind Full Disk Access — grant it so PrivacyLens can report each app's permissions. Everything stays on this Mac.")
+                Text("PrivacyLens shows permissions by reading the list your Mac keeps. macOS protects that list behind Full Disk Access — grant it so PrivacyLens can report each app's permissions. Everything stays on this Mac.")
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -28,7 +28,7 @@ struct FDARequiredView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
 
-            Text("In System Settings, enable PrivacyLens under Full Disk Access (or add it with +). This window refreshes automatically once access is granted.")
+            Text("In System Settings, enable PrivacyLens under Full Disk Access (or add it with +). Just updated, and it's already on? Remove it with −, then add it again. This window refreshes automatically once access is granted.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

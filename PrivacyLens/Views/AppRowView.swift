@@ -45,14 +45,14 @@ struct PermissionChipsView: View {
     var body: some View {
         HStack(spacing: 3) {
             ForEach(PermissionService.notable, id: \.self) { service in
-                if entry.statuses[service] == .authorized {
+                if let status = entry.statuses[service], status.isGranted {
                     Image(systemName: service.symbolName)
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(.green)
-                        .help("\(service.displayName): Granted")
+                        .help("\(service.displayName): \(status.label)")
                 }
             }
-            if !entry.statuses.isEmpty {
+            if entry.grantedCount > 0 {
                 Text("\(entry.grantedCount)")
                     .font(.caption2.monospacedDigit().weight(.semibold))
                     .foregroundStyle(.secondary)
