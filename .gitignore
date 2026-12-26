@@ -21,6 +21,7 @@ appcast.xml
 .agents/
 .claude/
 .unslop-anything/
+skills-lock.json
 *.xcodeproj/project.xcworkspace/xcuserdata/
 .build/
 
