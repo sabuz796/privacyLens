@@ -68,6 +68,7 @@ It only goes online to check GitHub for updates (every 7 days by default; change
 - **Read-only:** it can't change a permission. Only you can, in System Settings.
 - **Coverage:** 15 permissions (no Automation or Input Monitoring), and only apps in your Applications folders.
 - **Camera and mic:** only noticed while PrivacyLens runs, and uses under ~4 s can be missed. It may show "Unknown app", the wrong app (shared helpers like FaceTime's), or keep an app marked after it stops. Naming the camera app needs admin rights, is tested only on macOS 27, and a macOS update could break it.
+- **Full Disk Access:** without a paid Apple Developer account, macOS can't check that the updater inside PrivacyLens is the original. A harmful program already on your Mac could try to swap it and use PrivacyLens's Full Disk Access. If that worries you, don't give PrivacyLens this access.
 - **App IDs:** apps are matched by the ID they give themselves, which a dishonest app could copy. If it matters, check System Settings.
 
 If something looks wrong, [open an issue](../../issues) and say which macOS version you have.
