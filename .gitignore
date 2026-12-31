@@ -2,14 +2,17 @@
 .DS_Store
 
 # Build outputs
+.build/
 build/
 build.noindex/
 DerivedData/
-*.xcodeproj/xcuserdata/
-*.xcuserstate
 *.zip
 *.dmg
 appcast.xml
+
+# Xcode, per user
+xcuserdata/
+*.xcuserstate
 
 # ⚠️ Code signing private material — NEVER commit these
 *.pem
@@ -22,8 +25,6 @@ appcast.xml
 .claude/
 .unslop-anything/
 skills-lock.json
-*.xcodeproj/project.xcworkspace/xcuserdata/
-.build/
 
 # Launch video renders (/brag)
 brag-output/
