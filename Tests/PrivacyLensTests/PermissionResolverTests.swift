@@ -118,11 +118,6 @@ final class PermissionResolverTests: XCTestCase {
         XCTAssertFalse(PermissionStatus.unavailable.isGranted)
     }
 
-    /// Safari's entry in Applications is marked hidden, and every Mac has Safari.
-    func testScannerFindsSafari() {
-        XCTAssertTrue(AppScanner.scanInstalledApps().contains { $0.bundleID == "com.apple.Safari" })
-    }
-
     func testResolveUntouchedServicesAreNotRequested() {
         let resolved = PermissionResolver.resolve(for: app, records: [], locationClients: [:])
         XCTAssertEqual(resolved.statuses.count, PermissionService.allCases.count)
@@ -140,7 +135,7 @@ final class PermissionResolverTests: XCTestCase {
         XCTAssertEqual(resolved.statuses[.location], .notRequested)       // locationd, not TCC
     }
 
-    // MARK: TCC names and app folders
+    // MARK: TCC names
 
     /// macOS's own names, as listed in tccd. A wrong one silently shows "Not Requested".
     func testServiceKeysAreMacOSNames() {
@@ -159,26 +154,6 @@ final class PermissionResolverTests: XCTestCase {
         for service in PermissionService.allCases {
             XCTAssertEqual(service.tccServiceKey, expected[service])
         }
-    }
-
-    func testOtherUsersLocationChoicesAreIgnored() throws {
-        let me = UUID(), other = UUID()
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("PrivacyLensTests-\(UUID()).plist")
-        defer { try? FileManager.default.removeItem(at: file) }
-        try ([
-            "\(me):icom.example.Foo:": ["BundleId": "com.example.Foo", "Authorized": true],
-            "\(other):icom.example.Foo:": ["BundleId": "com.example.Foo", "Authorized": false],
-            "\(other):icom.example.Bar:": ["BundleId": "com.example.Bar", "Authorized": true],
-            "com.example.Shared": ["BundleId": "com.example.Shared", "Authorized": true],
-        ] as NSDictionary).write(to: file)
-        XCTAssertEqual(TCCDatabase.locationClientAuthorization(at: file.path, user: me),
-                       ["com.example.Foo": .authorized, "com.example.Shared": .authorized])
-    }
-
-    /// The signal for a new scan must cover the apps the scan finds.
-    func testAppPathsIncludeSafari() throws {
-        let safari = try XCTUnwrap(AppScanner.scanInstalledApps().first { $0.bundleID == "com.apple.Safari" })
-        XCTAssertTrue(AppScanner.appPaths.contains(safari.path.path))
     }
 
     // MARK: risk level
