@@ -48,21 +48,7 @@ jobs:
           SIGNING_CERTIFICATE: ${{ secrets.SIGNING_CERTIFICATE }}
           SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.SIGNING_CERTIFICATE_PASSWORD }}
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
-        run: |
-          set -euo pipefail
-          for name in SIGNING_CERTIFICATE SIGNING_CERTIFICATE_PASSWORD SPARKLE_PRIVATE_KEY; do
-            [ -n "${!name}" ] || { echo "::error::The $name secret is missing. See \"Releasing\" in README.md."; exit 1; }
-          done
-          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
-          PASSWORD="$(uuidgen)"
-          base64 --decode <<< "$SIGNING_CERTIFICATE" > "$RUNNER_TEMP/signing.p12"
-          security create-keychain -p "$PASSWORD" "$KEYCHAIN"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN"
-          security unlock-keychain -p "$PASSWORD" "$KEYCHAIN"
-          security import "$RUNNER_TEMP/signing.p12" -k "$KEYCHAIN" -P "$SIGNING_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-          rm "$RUNNER_TEMP/signing.p12"
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$PASSWORD" "$KEYCHAIN" > /dev/null
-          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+        run: ./Scripts/load_signing_certificate.sh
 
       - name: Build app + package DMG
         env:
@@ -101,4 +87,5 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add Casks/privacylens.rb
           git commit -m "chore: bump cask to $VERSION [skip release]"
+          git pull --rebase origin main # someone may have pushed during the release
           git push origin main

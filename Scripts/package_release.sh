@@ -26,10 +26,13 @@ fi
 if [ -n "${VERSION:-}" ]; then
     SIGN_ARGS="$SIGN_ARGS MARKETING_VERSION=${VERSION#v} CURRENT_PROJECT_VERSION=${VERSION#v}"
 fi
+LOG="build.noindex/build.log"
+mkdir -p build.noindex
 if ! xcodebuild -project "$APP_NAME.xcodeproj" -scheme "$APP_NAME" \
       -destination "generic/platform=macOS" -derivedDataPath build.noindex \
-      -configuration "$CONFIG" build $SIGN_ARGS | grep -q "BUILD SUCCEEDED"; then
-    echo "❌ Build failed — run again without piping to see errors."
+      -configuration "$CONFIG" build $SIGN_ARGS > "$LOG" 2>&1; then
+    tail -40 "$LOG"
+    echo "❌ Build failed. Full log: $LOG"
     exit 1
 fi
 

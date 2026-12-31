@@ -14,11 +14,14 @@ APP_NAME="PrivacyLens"
 VERSION="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo v1.0.0)"
 
 echo "==> Building ($CONFIG)…"
+LOG="build.noindex/build.log"
+mkdir -p build.noindex
 if ! xcodebuild -project "$APP_NAME.xcodeproj" -scheme "$APP_NAME" \
       -destination "generic/platform=macOS" -derivedDataPath build.noindex \
       -configuration "$CONFIG" build \
-      MARKETING_VERSION="${VERSION#v}" CURRENT_PROJECT_VERSION="${VERSION#v}" | grep -q "BUILD SUCCEEDED"; then
-    echo "❌ Build failed — run again without piping to see errors."
+      MARKETING_VERSION="${VERSION#v}" CURRENT_PROJECT_VERSION="${VERSION#v}" > "$LOG" 2>&1; then
+    tail -40 "$LOG"
+    echo "❌ Build failed. Full log: $LOG"
     exit 1
 fi
 
