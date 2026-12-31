@@ -207,8 +207,6 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = PrivacyLens;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSCameraUsageDescription = "PrivacyLens shows which apps have camera access. Camera state is read from Apple's privacy database; PrivacyLens never uses the camera.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "PrivacyLens shows which apps have microphone access. Microphone state is read from Apple's privacy database; PrivacyLens never uses the microphone.";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.privacylens.app;
@@ -234,8 +232,6 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = PrivacyLens;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSCameraUsageDescription = "PrivacyLens shows which apps have camera access. Camera state is read from Apple's privacy database; PrivacyLens never uses the camera.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "PrivacyLens shows which apps have microphone access. Microphone state is read from Apple's privacy database; PrivacyLens never uses the microphone.";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.privacylens.app;
@@ -275,7 +271,7 @@
 			repositoryURL = "https://github.com/sparkle-project/Sparkle";
 			requirement = {
 				kind = exactVersion;
-				version = 2.11.0;
+				version = 2.11.2;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
