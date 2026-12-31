@@ -102,13 +102,6 @@ private struct SensorEventRow: View {
 
     private var appName: String { event.use.appName ?? "Unknown app" }
 
-    private var timeText: String {
-        guard let end = event.end else { return "Now" }
-        return now.timeIntervalSince(end) < 60
-            ? "Just now"
-            : end.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
-    }
-
     var body: some View {
         HStack(spacing: 8) {
             Group {
@@ -125,14 +118,14 @@ private struct SensorEventRow: View {
             Image(systemName: event.use.sensor.symbolName + ".fill")
                 .foregroundStyle(event.end == nil ? .red : .secondary)
                 .help(event.use.sensor.displayName)
-            Text(timeText)
+            Text(event.timeText(now: now))
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(event.end == nil ? .red : .secondary)
                 .frame(minWidth: 64, alignment: .trailing)
         }
         .frame(height: MenuBarView.rowHeight)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(appName), \(event.use.sensor.displayName), \(timeText)")
+        .accessibilityLabel("\(appName), \(event.use.sensor.displayName), \(event.timeText(now: now))")
     }
 }
 

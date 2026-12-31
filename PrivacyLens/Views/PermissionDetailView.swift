@@ -113,7 +113,9 @@ struct PermissionDetailView: View {
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
                     .background(entry.riskLevel.tint.opacity(0.12), in: Capsule())
-                    .help("This app holds a powerful combination of permissions.")
+                    .help(entry.riskLevel == .high
+                          ? "This app can record your screen and control your Mac."
+                          : "This app holds at least one powerful permission.")
                 }
             }
 
@@ -189,7 +191,7 @@ struct SensorUseRowView: View {
                         .foregroundStyle(event.end == nil ? .red : .secondary)
                     Text("Used \(sensor.displayName)")
                     Spacer()
-                    Text(timeText)
+                    Text(event.timeText())
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(event.end == nil ? .red : .secondary)
                 }
@@ -197,16 +199,9 @@ struct SensorUseRowView: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Used \(sensor.displayName), \(timeText)")
+        .accessibilityLabel("Used \(sensor.displayName), \(event.timeText())")
         .accessibilityHint("Opens the matching pane in System Settings.")
         .help("Seen by PrivacyLens while it was running.")
-    }
-
-    private var timeText: String {
-        guard let end = event.end else { return "Now" }
-        return Date().timeIntervalSince(end) < 60
-            ? "Just now"
-            : end.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
     }
 }
 

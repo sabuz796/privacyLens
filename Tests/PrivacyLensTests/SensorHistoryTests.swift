@@ -168,6 +168,13 @@ final class SensorHistoryTests: XCTestCase {
                        "com.example.MeetingHelper")
     }
 
+    func testOnlyTheMediaControlsAreNotMicrophoneUse() {
+        XCTAssertFalse(SensorMonitor.isMicrophoneUse("com.apple.MediaRemoteUIService"))
+        XCTAssertTrue(SensorMonitor.isMicrophoneUse("com.apple.VoiceMemos")) // other Apple apps still show
+        XCTAssertTrue(SensorMonitor.isMicrophoneUse("us.zoom.xos"))
+        XCTAssertTrue(SensorMonitor.isMicrophoneUse(nil))                    // so do unknown ones
+    }
+
     func testRoundTripsThroughJSON() throws {
         var history = SensorHistory()
         history.update(current: [zoomMic, unknownCamera], now: t0)

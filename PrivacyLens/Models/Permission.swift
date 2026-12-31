@@ -74,7 +74,7 @@ enum PermissionService: String, CaseIterable, Identifiable, Hashable, Codable {
         case .screenRecording: return "kTCCServiceScreenCapture"
         case .accessibility: return "kTCCServiceAccessibility"
         case .location: return "kTCCServiceLocation"
-        case .contacts: return "kTCCServiceContacts"
+        case .contacts: return "kTCCServiceAddressBook"
         case .calendar: return "kTCCServiceCalendar"
         case .reminders: return "kTCCServiceReminders"
         case .photos: return "kTCCServicePhotos"

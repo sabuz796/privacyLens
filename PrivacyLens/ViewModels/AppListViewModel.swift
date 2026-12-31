@@ -6,9 +6,9 @@ extension Notification.Name {
 
 /// Owns the app list, permission statuses, and the Full Disk Access state.
 ///
-/// RAM/CPU budget: background monitoring is one `stat` per 2 s; a full
-/// rescan (directory walk + SQLite reads, off the main thread) happens only
-/// when TCC.db actually changed on disk or the user asks for it. A change to
+/// RAM/CPU budget: background monitoring is a few `stat`s and a look at the app
+/// folders per 2 s; a full rescan (reading every app + SQLite, off the main thread)
+/// happens only when TCC.db or the set of apps changed, or the user asks for it. A change to
 /// locationd's file alone re-reads just that file.
 @MainActor
 final class AppListViewModel: ObservableObject {
@@ -28,6 +28,7 @@ final class AppListViewModel: ObservableObject {
     private var refreshObserver: NSObjectProtocol?
     private var lastKnownModification: Date?
     private var lastKnownLocationModification: Date?
+    private var lastKnownAppPaths: Set<String> = []
     /// From the last full read, so a location-only change needs no rescan.
     private var apps: [InstalledApp] = []
     private var records: [TCCRecord]?
@@ -54,20 +55,21 @@ final class AppListViewModel: ObservableObject {
         if let filter {
             result = result.filter { $0.statuses[filter]?.isGranted == true }
         }
-        let query = searchText.trimmingCharacters(in: .whitespaces).lowercased()
+        let query = searchText.trimmingCharacters(in: .whitespaces)
         if !query.isEmpty {
             result = result.filter {
-                $0.app.name.lowercased().contains(query) || $0.app.bundleID.lowercased().contains(query)
+                $0.app.name.localizedStandardContains(query) || $0.app.bundleID.localizedStandardContains(query)
             }
         }
         return result
     }
 
     /// Called when the window becomes key — cheap dedup: rescans only if
-    /// the TCC database actually changed since the last load.
+    /// the TCC database or the set of apps changed since the last load.
     func refreshIfTCCChanged() {
         guard hasFullDiskAccess, !isLoading else { return }
-        if let modified = TCCDatabase.modificationDate, modified != lastKnownModification {
+        let modified = TCCDatabase.modificationDate
+        if (modified != nil && modified != lastKnownModification) || AppScanner.appPaths != lastKnownAppPaths {
             Task { await refresh(announce: false) }
         } else if let modified = TCCDatabase.locationModificationDate, modified != lastKnownLocationModification {
             refreshLocation()
@@ -95,6 +97,7 @@ final class AppListViewModel: ObservableObject {
         // Before reading: a change made during the read is then picked up next time.
         lastKnownModification = TCCDatabase.modificationDate
         lastKnownLocationModification = TCCDatabase.locationModificationDate
+        lastKnownAppPaths = AppScanner.appPaths
 
         // Heavy work off the main thread: directory scans + SQLite reads.
         let snapshot = await Task.detached(priority: .userInitiated) { () -> ([InstalledApp], [TCCRecord]?, [String: PermissionStatus]?, Bool) in
@@ -150,7 +153,7 @@ final class AppListViewModel: ObservableObject {
             return AppEntry(app: app, permissions: permissions)
         }
 
-        if !readFailed, announce || (!previous.isEmpty && entries != previous) {
+        if hasFullDiskAccess, !readFailed, announce || (!previous.isEmpty && entries != previous) {
             changeAnnouncement = "List updated"
             toastDismissTask?.cancel()
             toastDismissTask = Task { [weak self] in
@@ -161,8 +164,8 @@ final class AppListViewModel: ObservableObject {
         }
     }
 
-    /// Live monitoring: a few `stat`s every 2 s — negligible cost. The moment a
-    /// modification date moves, the list rescans; a toast appears if it changed.
+    /// Live monitoring every 2 s — negligible cost. The moment a modification
+    /// date moves or an app comes or goes, the list rescans; a toast appears if it changed.
     private func startTCCPolling() {
         guard tccPollTimer == nil else { return }
         let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in

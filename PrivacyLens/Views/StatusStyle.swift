@@ -45,6 +45,16 @@ extension PermissionStatus {
     private static let relativeFormatter: RelativeDateTimeFormatter = RelativeDateTimeFormatter()
 }
 
+extension SensorEvent {
+    /// "Now", "Just now" or "5 min. ago".
+    func timeText(now: Date = Date()) -> String {
+        guard let end else { return "Now" }
+        return now.timeIntervalSince(end) < 60
+            ? "Just now"
+            : end.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
+    }
+}
+
 extension RiskLevel {
     var tint: Color {
         switch self {

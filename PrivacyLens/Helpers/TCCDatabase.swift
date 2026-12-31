@@ -1,3 +1,4 @@
+import Collaboration
 import Foundation
 import SQLite3
 
@@ -66,13 +67,16 @@ enum TCCDatabase {
     ///   `Authorized == false` → denied
     ///   no `Authorized` key   → registered with locationd, never decided
     /// Entries marked `SuppressShowingInSettings` are hidden from System
-    /// Settings, so they're skipped here too. Nil if the file can't be read.
-    static func locationClientAuthorization(at path: String = locationPath) -> [String: PermissionStatus]? {
+    /// Settings, so they're skipped here too. So are other users' choices: keys
+    /// start with the ID of the account they belong to. Nil if the file can't be read.
+    static func locationClientAuthorization(at path: String = locationPath,
+                                            user: UUID? = currentUser) -> [String: PermissionStatus]? {
         guard let plist = NSDictionary(contentsOfFile: path) as? [String: Any] else { return nil }
 
         var result: [String: PermissionStatus] = [:]
         for (key, value) in plist {
             guard let entry = value as? [String: Any] else { continue }
+            if let user, let owner = UUID(uuidString: String(key.prefix(36))), owner != user { continue }
             guard entry["SuppressShowingInSettings"] as? Bool != true else { continue }
             guard let bundleID = locationBundleID(key: key, entry: entry) else { continue }
 
@@ -84,6 +88,9 @@ enum TCCDatabase {
         }
         return result
     }
+
+    /// The account's ID, the same one locationd puts in front of its keys.
+    private static let currentUser = CBUserIdentity(posixUID: getuid(), authority: .default())?.uniqueIdentifier
 
     /// Registry keys look like `<UUID>:<bundle-id>:`, and entries usually carry
     /// an explicit `BundleId` field — prefer that, fall back to the key suffix.

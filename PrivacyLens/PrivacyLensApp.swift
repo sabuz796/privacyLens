@@ -3,12 +3,6 @@ import SwiftUI
 
 @main
 struct PrivacyLensApp: App {
-    #if DEBUG
-    init() {
-        Self.debugSelfCheck()
-    }
-    #endif
-
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var sensors = MenuBarViewModel()
     /// Checks GitHub Releases for a new version, offers it and installs it.
@@ -51,21 +45,6 @@ struct PrivacyLensApp: App {
             SettingsView(updater: updater)
         }
     }
-
-    #if DEBUG
-    /// ponytail: the one runnable check — keeps the service → TCC key /
-    /// settings anchor mapping honest. Fails the Debug build if they drift.
-    static func debugSelfCheck() {
-        for service in PermissionService.allCases {
-            assert(!service.displayName.isEmpty, "missing displayName for \(service)")
-            assert(!service.symbolName.isEmpty, "missing symbol for \(service)")
-            assert(!service.settingsAnchor.isEmpty, "missing settings anchor for \(service)")
-            assert(service.tccServiceKey.hasPrefix("kTCCService"), "bad TCC key for \(service)")
-        }
-        let keys = Set(PermissionService.allCases.map(\.tccServiceKey))
-        assert(keys.count == PermissionService.allCases.count, "duplicate TCC service keys")
-    }
-    #endif
 }
 
 /// "Check for Updates…", greyed out while Sparkle can't start a check (one is running).

@@ -23,7 +23,8 @@ enum PermissionResolver {
                         locationClients: [String: PermissionStatus]?,
                         userDatabaseAvailable: Bool = true) -> ResolvedPermissions {
         var resolved = ResolvedPermissions()
-        let mine = Dictionary(grouping: records.filter { isClient($0.client, of: app) }, by: \.service)
+        let folder = app.path.path + "/" // slow to build, so not once per row
+        let mine = Dictionary(grouping: records.filter { isClient($0.client, of: app, folder: folder) }, by: \.service)
 
         for service in PermissionService.allCases {
             if let rows = mine[service.tccServiceKey] {
@@ -60,7 +61,8 @@ enum PermissionResolver {
     /// from inheriting permissions recorded under another app's bundle path.
     /// (A bundle-ID client string can still be claimed by an impostor's
     /// Info.plist — inherent TCC limitation, documented in the README.)
-    static func isClient(_ client: String, of app: InstalledApp) -> Bool {
-        client == app.bundleID || client.hasPrefix(app.path.path + "/")
+    /// `folder` is the app's path with a "/" at the end.
+    static func isClient(_ client: String, of app: InstalledApp, folder: String) -> Bool {
+        client == app.bundleID || client.hasPrefix(folder)
     }
 }

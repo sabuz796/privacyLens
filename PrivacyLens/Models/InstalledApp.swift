@@ -10,7 +10,7 @@ struct InstalledApp: Identifiable, Hashable {
 }
 
 /// How dangerous an app's granted-permission combination is.
-enum RiskLevel: Comparable, Hashable {
+enum RiskLevel: Hashable {
     case none
     case elevated
     case high

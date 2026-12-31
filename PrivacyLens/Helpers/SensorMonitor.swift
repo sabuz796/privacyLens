@@ -14,9 +14,16 @@ enum SensorMonitor {
         var result = Set<String?>()
         for process in processes where audioValue(process, kAudioProcessPropertyIsRunningInput, as: UInt32.self) == 1 {
             let pid = audioValue(process, kAudioProcessPropertyPID, as: pid_t.self) ?? -1
-            result.insert(appBundleID(for: owner(pid)) ?? audioBundleID(process))
+            let app = appBundleID(for: owner(pid)) ?? audioBundleID(process)
+            if isMicrophoneUse(app) { result.insert(app) }
         }
         return result
+    }
+
+    /// macOS's media controls count as recording, but the microphone dot stays off:
+    /// they most likely listen to the Mac's own sound.
+    static func isMicrophoneUse(_ bundleID: String?) -> Bool {
+        bundleID != "com.apple.MediaRemoteUIService"
     }
 
     /// The app a process belongs to: its owner (Safari for a WebKit process,

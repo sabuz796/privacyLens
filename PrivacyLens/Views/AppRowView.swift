@@ -33,7 +33,7 @@ struct AppRowView: View {
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(entry.app.name), \(entry.grantedCount) permissions granted\(entry.riskLevel == .none ? "" : ", \(entry.riskLevel.label)")")
+        .accessibilityLabel("\(entry.app.name)\(entry.statuses.isEmpty ? "" : ", \(entry.grantedCount) permissions granted")\(entry.riskLevel == .none ? "" : ", \(entry.riskLevel.label)")")
     }
 }
 

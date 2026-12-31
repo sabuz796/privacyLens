@@ -24,26 +24,26 @@ final class PermissionResolverTests: XCTestCase {
     // MARK: client matching
 
     func testMatchesBundleIDClient() {
-        XCTAssertTrue(PermissionResolver.isClient("com.example.Foo", of: app))
+        XCTAssertTrue(PermissionResolver.isClient("com.example.Foo", of: app, folder: "/Applications/Foo.app/"))
     }
 
     func testMatchesExecutablePathClient() {
         XCTAssertTrue(PermissionResolver.isClient(
-            "/Applications/Foo.app/Contents/MacOS/Foo", of: app))
+            "/Applications/Foo.app/Contents/MacOS/Foo", of: app, folder: "/Applications/Foo.app/"))
     }
 
     func testRejectsForeignPath() {
         XCTAssertFalse(PermissionResolver.isClient(
-            "/Applications/Bar.app/Contents/MacOS/Bar", of: app))
+            "/Applications/Bar.app/Contents/MacOS/Bar", of: app, folder: "/Applications/Foo.app/"))
     }
 
     func testRejectsLookalikePathPrefix() {
         XCTAssertFalse(PermissionResolver.isClient(
-            "/Applications/Foo.app.bak/Contents/MacOS/x", of: app))
+            "/Applications/Foo.app.bak/Contents/MacOS/x", of: app, folder: "/Applications/Foo.app/"))
     }
 
     func testRejectsOtherBundleID() {
-        XCTAssertFalse(PermissionResolver.isClient("com.example.Bar", of: app))
+        XCTAssertFalse(PermissionResolver.isClient("com.example.Bar", of: app, folder: "/Applications/Foo.app/"))
     }
 
     // MARK: resolve
@@ -138,6 +138,47 @@ final class PermissionResolverTests: XCTestCase {
         XCTAssertEqual(resolved.statuses[.accessibility], .authorized)   // system DB still read
         XCTAssertEqual(resolved.statuses[.screenRecording], .notRequested) // system DB, no row
         XCTAssertEqual(resolved.statuses[.location], .notRequested)       // locationd, not TCC
+    }
+
+    // MARK: TCC names and app folders
+
+    /// macOS's own names, as listed in tccd. A wrong one silently shows "Not Requested".
+    func testServiceKeysAreMacOSNames() {
+        let expected: [PermissionService: String] = [
+            .fullDiskAccess: "kTCCServiceSystemPolicyAllFiles", .camera: "kTCCServiceCamera",
+            .microphone: "kTCCServiceMicrophone", .screenRecording: "kTCCServiceScreenCapture",
+            .accessibility: "kTCCServiceAccessibility", .location: "kTCCServiceLocation",
+            .contacts: "kTCCServiceAddressBook", .calendar: "kTCCServiceCalendar",
+            .reminders: "kTCCServiceReminders", .photos: "kTCCServicePhotos",
+            .desktopFolder: "kTCCServiceSystemPolicyDesktopFolder",
+            .documentsFolder: "kTCCServiceSystemPolicyDocumentsFolder",
+            .downloadsFolder: "kTCCServiceSystemPolicyDownloadsFolder",
+            .networkVolumes: "kTCCServiceSystemPolicyNetworkVolumes",
+            .removableVolumes: "kTCCServiceSystemPolicyRemovableVolumes",
+        ]
+        for service in PermissionService.allCases {
+            XCTAssertEqual(service.tccServiceKey, expected[service])
+        }
+    }
+
+    func testOtherUsersLocationChoicesAreIgnored() throws {
+        let me = UUID(), other = UUID()
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("PrivacyLensTests-\(UUID()).plist")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try ([
+            "\(me):icom.example.Foo:": ["BundleId": "com.example.Foo", "Authorized": true],
+            "\(other):icom.example.Foo:": ["BundleId": "com.example.Foo", "Authorized": false],
+            "\(other):icom.example.Bar:": ["BundleId": "com.example.Bar", "Authorized": true],
+            "com.example.Shared": ["BundleId": "com.example.Shared", "Authorized": true],
+        ] as NSDictionary).write(to: file)
+        XCTAssertEqual(TCCDatabase.locationClientAuthorization(at: file.path, user: me),
+                       ["com.example.Foo": .authorized, "com.example.Shared": .authorized])
+    }
+
+    /// The signal for a new scan must cover the apps the scan finds.
+    func testAppPathsIncludeSafari() throws {
+        let safari = try XCTUnwrap(AppScanner.scanInstalledApps().first { $0.bundleID == "com.apple.Safari" })
+        XCTAssertTrue(AppScanner.appPaths.contains(safari.path.path))
     }
 
     // MARK: risk level

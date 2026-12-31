@@ -141,7 +141,7 @@ struct ContentView: View {
                 } actions: {
                     Button("Try Again") { Task { await viewModel.refresh() } }
                 }
-            } else if let entry = filteredEntries.first(where: { $0.id == visibleSelection }) {
+            } else if let id = visibleSelection, let entry = filteredEntries.first(where: { $0.id == id }) {
                 PermissionDetailView(entry: entry)
             } else {
                 ContentUnavailableView(
@@ -172,7 +172,7 @@ struct ContentView: View {
             if viewModel.isLoading {
                 ProgressView().controlSize(.small)
             } else {
-                Image(systemName: "arrow.clockwise")
+                Label("Refresh Permissions", systemImage: "arrow.clockwise")
             }
         }
         .disabled(viewModel.isLoading)
