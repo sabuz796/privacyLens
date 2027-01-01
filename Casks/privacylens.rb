@@ -1,6 +1,6 @@
 cask "privacylens" do
-  version "1.0.1"
-  sha256 "5bfc9f579ab57bd1f671b0f7b8e7aa516cb55ecc3e7b5cd9a1aa9becc7918731"
+  version "1.0.2"
+  sha256 "7a0c94b663270fa691b064d6f614590ebeacaca2e661857529207b2d32b6daa8"
 
   url "https://github.com/sabuz796/privacyLens/releases/download/v#{version}/PrivacyLens.dmg"
   name "PrivacyLens"
