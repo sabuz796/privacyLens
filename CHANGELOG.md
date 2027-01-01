@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.0.2 (2027-01-01)
+
+More accurate permissions, a new permission to check, and no more false microphone alerts.
+
+### New
+
+- **Input Monitoring.** See which apps are allowed to watch what you type. This also works on macOS 27.
+- **Powerful Apps filter.** One click shows only the apps with a warning.
+- **Settings button.** Open Settings from the main window.
+
+### Fixed
+
+- **Contacts.** On macOS 26 and older, Contacts always showed "Not Requested", even for apps that had access.
+- **False microphone alerts.** macOS's own media controls no longer count as an app using your microphone.
+- **Location.** On a Mac with several users, you now see only your own choices.
+
+### Improved
+
+- **New apps show up by themselves.** The list updates when you install or remove an app, including iPhone and iPad apps.
+- **Easier search.** Accents no longer matter: "cafe" finds "Café".
+- **VoiceOver.** App rows no longer say "0 permissions granted" when the permission list can't be read.
+- **Safer updates.** The part that installs updates, Sparkle, is now version 2.11.2.
+
 ## 1.0.1 (2026-12-18)
 
 PrivacyLens now tells you when an app is using your camera or microphone, and it is ready for macOS 27.
