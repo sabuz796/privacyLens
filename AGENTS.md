@@ -61,6 +61,5 @@ npx skills add multica-ai/andrej-karpathy-skills -y
 
 ## Response style
 
-- Always include some emoji in responses
-- Keep answers clear and easy to scan
-- Action first: lead with the next action, number multi-step work, no preamble
+- Always include some emoji in responses.
+- Use plain, short words. Keep answers clear and easy to scan.
