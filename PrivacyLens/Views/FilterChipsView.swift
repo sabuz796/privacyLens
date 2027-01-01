@@ -1,28 +1,28 @@
 import SwiftUI
 
-/// Quick filter: show only apps granted a specific sensitive permission.
+/// Quick filter: only apps with a warning, or granted a specific sensitive permission.
 struct FilterChipsView: View {
-    @Binding var selected: PermissionService?
+    @Binding var selected: AppFilter?
 
     var body: some View {
         // Wraps instead of scrolling sideways, so every filter stays visible.
         FlowLayout(spacing: 6) {
-            chip("All", service: nil)
-            ForEach(PermissionService.notable) { service in
-                chip(service.displayName, service: service)
+            chip("All", filter: nil)
+            ForEach(AppFilter.all, id: \.self) { filter in
+                chip(filter.title, filter: filter)
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
     }
 
-    private func chip(_ title: String, service: PermissionService?) -> some View {
+    private func chip(_ title: String, filter: AppFilter?) -> some View {
         Button {
-            withAnimation(.snappy) { selected = service }
+            withAnimation(.snappy) { selected = filter }
         } label: {
             HStack(spacing: 4) {
-                if let service {
-                    Image(systemName: service.symbolName)
+                if let filter {
+                    Image(systemName: filter.symbolName)
                         .font(.caption2)
                 }
                 Text(title)
@@ -31,15 +31,15 @@ struct FilterChipsView: View {
             .padding(.horizontal, 9)
             .padding(.vertical, 4)
             .background(
-                selected == service
+                selected == filter
                     ? Color.accentColor.opacity(0.18)
                     : Color(nsColor: .quaternaryLabelColor).opacity(0.5),
                 in: Capsule()
             )
         }
         .buttonStyle(.plain)
-        .foregroundStyle(selected == service ? Color.accentColor : Color.secondary)
-        .accessibilityLabel(selected == service ? "\(title) filter, on" : "\(title) filter, off")
+        .foregroundStyle(selected == filter ? Color.accentColor : Color.secondary)
+        .accessibilityLabel(selected == filter ? "\(title) filter, on" : "\(title) filter, off")
     }
 }
 

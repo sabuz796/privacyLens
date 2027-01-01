@@ -15,7 +15,7 @@ To check later, you have to open System Settings and go through a separate page 
 ## What you can do with it
 
 - See your apps in one list, with the permissions each one has.
-- Search for an app, or click a filter such as Screen Recording to see only the apps that have it.
+- Search for an app, or click a filter such as Screen Recording to see only the apps that have it. Powerful Apps shows the ones with a warning.
 - See when a permission was last changed.
 - Spot apps with a lot of power. An app that can both record your screen and control your Mac gets a red warning.
 - Click a permission to open the right page in System Settings, where you can turn it off.
@@ -64,9 +64,9 @@ It only goes online to check GitHub for updates (every 7 days by default; change
 
 ## Limitations
 
-- **macOS 27:** only Full Disk Access, Screen Recording, Accessibility and Location can be read. The other 11 link to System Settings.
+- **macOS 27:** only Full Disk Access, Screen Recording, Accessibility, Input Monitoring and Location can be read. The other 11 link to System Settings.
 - **Read-only:** it can't change a permission. Only you can, in System Settings.
-- **Coverage:** 15 permissions (no Automation or Input Monitoring), and only apps in your Applications folders.
+- **Coverage:** 16 permissions (no Automation), and only apps in your Applications folders.
 - **Camera and mic:** only noticed while PrivacyLens runs, and uses under ~4 s can be missed. It may show "Unknown app", the wrong app (shared helpers like FaceTime's), or keep an app marked after it stops. Naming the camera app needs admin rights, is tested only on macOS 27, and a macOS update could break it.
 - **Full Disk Access:** without a paid Apple Developer account, macOS can't check that the updater inside PrivacyLens is the original. A harmful program already on your Mac could try to swap it and use PrivacyLens's Full Disk Access. If that worries you, don't give PrivacyLens this access.
 - **App IDs:** apps are matched by the ID they give themselves, which a dishonest app could copy. If it matters, check System Settings.

@@ -50,10 +50,10 @@ final class AppListViewModel: ObservableObject {
         tccPollTimer?.invalidate()
     }
 
-    func filteredEntries(matching searchText: String, withFilter filter: PermissionService?) -> [AppEntry] {
+    func filteredEntries(matching searchText: String, withFilter filter: AppFilter?) -> [AppEntry] {
         var result = entries
         if let filter {
-            result = result.filter { $0.statuses[filter]?.isGranted == true }
+            result = result.filter(filter.matches)
         }
         let query = searchText.trimmingCharacters(in: .whitespaces)
         if !query.isEmpty {

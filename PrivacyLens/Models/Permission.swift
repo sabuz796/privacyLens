@@ -7,6 +7,7 @@ enum PermissionService: String, CaseIterable, Identifiable, Hashable, Codable {
     case microphone
     case screenRecording
     case accessibility
+    case inputMonitoring
     case location
     case contacts
     case calendar
@@ -22,7 +23,7 @@ enum PermissionService: String, CaseIterable, Identifiable, Hashable, Codable {
 
     /// The subset shown as glanceable chips in the app list.
     static let notable: [PermissionService] = [
-        .fullDiskAccess, .camera, .microphone, .screenRecording, .accessibility, .location,
+        .fullDiskAccess, .camera, .microphone, .screenRecording, .accessibility, .inputMonitoring, .location,
     ]
 
     var displayName: String {
@@ -32,6 +33,7 @@ enum PermissionService: String, CaseIterable, Identifiable, Hashable, Codable {
         case .microphone: return "Microphone"
         case .screenRecording: return "Screen Recording"
         case .accessibility: return "Accessibility"
+        case .inputMonitoring: return "Input Monitoring"
         case .location: return "Location Services"
         case .contacts: return "Contacts"
         case .calendar: return "Calendars"
@@ -52,6 +54,7 @@ enum PermissionService: String, CaseIterable, Identifiable, Hashable, Codable {
         case .microphone: return "mic"
         case .screenRecording: return "display"
         case .accessibility: return "accessibility"
+        case .inputMonitoring: return "keyboard"
         case .location: return "location"
         case .contacts: return "person.text.rectangle"
         case .calendar: return "calendar"
@@ -73,6 +76,7 @@ enum PermissionService: String, CaseIterable, Identifiable, Hashable, Codable {
         case .microphone: return "kTCCServiceMicrophone"
         case .screenRecording: return "kTCCServiceScreenCapture"
         case .accessibility: return "kTCCServiceAccessibility"
+        case .inputMonitoring: return "kTCCServiceListenEvent"
         case .location: return "kTCCServiceLocation"
         case .contacts: return "kTCCServiceAddressBook"
         case .calendar: return "kTCCServiceCalendar"
@@ -96,6 +100,7 @@ enum PermissionService: String, CaseIterable, Identifiable, Hashable, Codable {
         case .microphone: return "Privacy_Microphone"
         case .screenRecording: return "Privacy_ScreenCapture"
         case .accessibility: return "Privacy_Accessibility"
+        case .inputMonitoring: return "Privacy_ListenEvent"
         case .location: return "Privacy_LocationServices"
         case .contacts: return "Privacy_Contacts"
         case .calendar: return "Privacy_Calendars"
@@ -110,7 +115,7 @@ enum PermissionService: String, CaseIterable, Identifiable, Hashable, Codable {
     /// these can no longer be read by any app.
     var isUserScoped: Bool {
         switch self {
-        case .fullDiskAccess, .screenRecording, .accessibility, .location: return false
+        case .fullDiskAccess, .screenRecording, .accessibility, .inputMonitoring, .location: return false
         default: return true
         }
     }

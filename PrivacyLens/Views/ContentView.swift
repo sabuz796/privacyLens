@@ -6,7 +6,7 @@ struct ContentView: View {
     @EnvironmentObject private var sensors: MenuBarViewModel
     @State private var searchText = ""
     @State private var selection: String?
-    @State private var permissionFilter: PermissionService?
+    @State private var filter: AppFilter?
 
     var body: some View {
         NavigationSplitView {
@@ -18,6 +18,12 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             viewModel.refreshIfTCCChanged()
         }
+    }
+
+    /// The permission the filter is about, if it is about one.
+    private var permissionFilter: PermissionService? {
+        if case .permission(let service) = filter { return service }
+        return nil
     }
 
     /// macOS 27 hides Camera/Microphone grants, so those filters fall back to
@@ -41,7 +47,7 @@ struct ContentView: View {
             return viewModel.filteredEntries(matching: searchText, withFilter: nil)
                 .filter { sensors.history.lastUse(of: sensor, by: $0.id) != nil }
         }
-        return viewModel.filteredEntries(matching: searchText, withFilter: permissionFilter)
+        return viewModel.filteredEntries(matching: searchText, withFilter: filter)
     }
 
     /// The app the user picked, or the first visible one while a search or filter
@@ -81,11 +87,11 @@ struct ContentView: View {
                     ContentUnavailableView("No Apps Found", systemImage: "app.dashed")
                 }
             } else if filteredEntries.isEmpty {
-                if permissionFilter != nil, !viewModel.hasFullDiskAccess {
+                if filter != nil, !viewModel.hasFullDiskAccess {
                     // Nothing was read yet, so neither macOS nor the apps are to blame.
                     ContentUnavailableView("Full Disk Access Needed", systemImage: "lock.shield",
                                            description: Text("Filters work once PrivacyLens can read the permission list."))
-                } else if permissionFilter != nil, viewModel.readFailed {
+                } else if filter != nil, viewModel.readFailed {
                     ContentUnavailableView("Can't Filter", systemImage: "exclamationmark.triangle",
                                            description: Text("PrivacyLens couldn't read the permission list."))
                 } else if searchText.isEmpty, let permissionFilter,
@@ -102,9 +108,9 @@ struct ContentView: View {
                             NSWorkspace.shared.open(permissionFilter.settingsURL)
                         }
                     }
-                } else if searchText.isEmpty, let permissionFilter {
-                    ContentUnavailableView("No Apps with \(permissionFilter.displayName)",
-                                           systemImage: permissionFilter.symbolName)
+                } else if searchText.isEmpty, let filter {
+                    ContentUnavailableView(filter == .powerful ? "No Powerful Apps" : "No Apps with \(filter.title)",
+                                           systemImage: filter.symbolName)
                 } else {
                     ContentUnavailableView.search(text: searchText)
                 }
@@ -112,7 +118,7 @@ struct ContentView: View {
         }
         .safeAreaInset(edge: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 0) {
-                FilterChipsView(selected: $permissionFilter)
+                FilterChipsView(selected: $filter)
                 if let sensor = seenSensorFilter, !filteredEntries.isEmpty {
                     Text("Apps seen using the \(sensor.displayName.lowercased()) while PrivacyLens was running. macOS doesn't show the full list.")
                         .font(.caption)
@@ -154,6 +160,7 @@ struct ContentView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) { reportButton }
             ToolbarItem(placement: .primaryAction) { refreshButton }
+            ToolbarItem(placement: .primaryAction) { settingsButton }
         }
         .overlay(alignment: .top) {
             if let announcement = viewModel.changeAnnouncement {
@@ -177,6 +184,13 @@ struct ContentView: View {
         }
         .disabled(viewModel.isLoading)
         .help("Refresh permissions (⌘R)")
+    }
+
+    private var settingsButton: some View {
+        SettingsLink {
+            Label("Settings", systemImage: "gearshape")
+        }
+        .help("Settings (⌘,)")
     }
 
     private var reportButton: some View {

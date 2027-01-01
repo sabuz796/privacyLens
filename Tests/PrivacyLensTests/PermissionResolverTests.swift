@@ -12,6 +12,12 @@ final class PermissionResolverTests: XCTestCase {
         TCCRecord(service: service, client: client, authValue: auth, lastModified: 0)
     }
 
+    private func entry(_ statuses: [PermissionService: PermissionStatus]) -> AppEntry {
+        var permissions = ResolvedPermissions()
+        permissions.statuses = statuses
+        return AppEntry(app: app, permissions: permissions)
+    }
+
     // MARK: auth_value mapping
 
     func testAuthValueMapping() {
@@ -143,6 +149,7 @@ final class PermissionResolverTests: XCTestCase {
             .fullDiskAccess: "kTCCServiceSystemPolicyAllFiles", .camera: "kTCCServiceCamera",
             .microphone: "kTCCServiceMicrophone", .screenRecording: "kTCCServiceScreenCapture",
             .accessibility: "kTCCServiceAccessibility", .location: "kTCCServiceLocation",
+            .inputMonitoring: "kTCCServiceListenEvent",
             .contacts: "kTCCServiceAddressBook", .calendar: "kTCCServiceCalendar",
             .reminders: "kTCCServiceReminders", .photos: "kTCCServicePhotos",
             .desktopFolder: "kTCCServiceSystemPolicyDesktopFolder",
@@ -159,15 +166,30 @@ final class PermissionResolverTests: XCTestCase {
     // MARK: risk level
 
     func testRiskCombos() {
-        func entry(_ statuses: [PermissionService: PermissionStatus]) -> AppEntry {
-            var permissions = ResolvedPermissions()
-            permissions.statuses = statuses
-            return AppEntry(app: app, permissions: permissions)
-        }
         XCTAssertEqual(entry([.accessibility: .authorized, .screenRecording: .authorized]).riskLevel, .high)
         XCTAssertEqual(entry([.accessibility: .authorized]).riskLevel, .elevated)
         XCTAssertEqual(entry([.fullDiskAccess: .authorized]).riskLevel, .elevated)
         XCTAssertEqual(entry([.camera: .authorized]).riskLevel, .none)
         XCTAssertEqual(entry([:]).riskLevel, .none)
+    }
+
+    // MARK: filters
+
+    func testFilters() {
+        let powerful = entry([.accessibility: .authorized, .inputMonitoring: .denied])
+        let typing = entry([.inputMonitoring: .authorized])
+        XCTAssertTrue(AppFilter.powerful.matches(powerful))
+        XCTAssertFalse(AppFilter.powerful.matches(typing)) // no warning, so not listed
+        XCTAssertTrue(AppFilter.permission(.inputMonitoring).matches(typing))
+        XCTAssertFalse(AppFilter.permission(.inputMonitoring).matches(powerful)) // denied
+        XCTAssertFalse(AppFilter.powerful.matches(entry([:])))
+    }
+
+    /// macOS keeps Input Monitoring in the system list, so it stays readable on macOS 27.
+    func testInputMonitoringNeedsNoUserDatabase() {
+        let records = [record(service: "kTCCServiceListenEvent", client: "com.example.Foo", auth: 2)]
+        let resolved = PermissionResolver.resolve(
+            for: app, records: records, locationClients: [:], userDatabaseAvailable: false)
+        XCTAssertEqual(resolved.statuses[.inputMonitoring], .authorized)
     }
 }
