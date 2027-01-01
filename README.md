@@ -100,7 +100,9 @@ git config core.hooksPath .githooks
 
 ### Releasing
 
-Start a release on GitHub with Actions > New Release > Run workflow. It needs three secrets, which only the project owner has to set up, once. Build the app first, because that downloads Sparkle's tools.
+First describe the new version in `CHANGELOG.md`, under a heading like `## 1.0.2 (2027-01-01)`. The update window shows that text, and the release stops without it.
+
+Then start the release on GitHub with Actions > New Release > Run workflow. It needs three secrets, which only the project owner has to set up, once. Build the app first, because that downloads Sparkle's tools.
 
 1. Make the key that signs updates:
 

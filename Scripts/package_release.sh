@@ -65,9 +65,9 @@ if [ -n "${SPARKLE_PRIVATE_KEY:-}" ]; then
     rm -rf "$FEED" appcast.xml
     mkdir -p "$FEED"
     cp "$DMG" "$FEED/"
-    # What the update window shows: the commits since the last version.
-    LAST="$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)"
-    git log -30 --no-merges --format="• %s" ${LAST:+"$LAST..HEAD"} | { grep -v "^• chore" || true; } > "$FEED/$APP_NAME.txt"
+    # What the update window shows: this version's part of the changelog.
+    awk -v version="${VERSION#v}" '/^## /{ on = $2 == version; next } on' CHANGELOG.md > "$FEED/$APP_NAME.md"
+    grep -q . "$FEED/$APP_NAME.md" || { echo "❌ CHANGELOG.md has no \"## ${VERSION#v}\" part."; exit 1; }
     printf '%s' "$SPARKLE_PRIVATE_KEY" | "$TOOLS/generate_appcast" --ed-key-file - --embed-release-notes \
         --download-url-prefix "https://github.com/sabuz796/privacyLens/releases/download/${VERSION:?}/" "$FEED"
     # The app only installs what its own public key confirms, so confirm it here first.
