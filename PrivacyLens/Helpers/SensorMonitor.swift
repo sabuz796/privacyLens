@@ -14,16 +14,23 @@ enum SensorMonitor {
         var result = Set<String?>()
         for process in processes where audioValue(process, kAudioProcessPropertyIsRunningInput, as: UInt32.self) == 1 {
             let pid = audioValue(process, kAudioProcessPropertyPID, as: pid_t.self) ?? -1
-            let app = appBundleID(for: owner(pid)) ?? audioBundleID(process)
-            if isMicrophoneUse(app) { result.insert(app) }
+            guard isMicrophoneUse(executable: executablePath(pid)) else { continue }
+            result.insert(appBundleID(for: owner(pid)) ?? audioBundleID(process))
         }
         return result
     }
 
     /// macOS's media controls count as recording, but the microphone dot stays off:
-    /// they most likely listen to the Mac's own sound.
-    static func isMicrophoneUse(_ bundleID: String?) -> Bool {
-        bundleID != "com.apple.MediaRemoteUIService"
+    /// they most likely listen to the Mac's own sound. Told by their place in /System,
+    /// which only macOS can write to: any app can give itself their bundle ID.
+    static func isMicrophoneUse(executable: String?) -> Bool {
+        executable?.hasPrefix("/System/Library/CoreServices/MediaRemoteUIService.app/") != true
+    }
+
+    /// Where a process's program is on disk, as macOS itself reports it.
+    static func executablePath(_ pid: pid_t) -> String? {
+        var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN)) // PROC_PIDPATHINFO_MAXSIZE
+        return proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 ? String(cString: buffer) : nil
     }
 
     /// The app a process belongs to: its owner (Safari for a WebKit process,

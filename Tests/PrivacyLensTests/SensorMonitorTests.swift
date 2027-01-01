@@ -14,9 +14,16 @@ final class SensorMonitorTests: XCTestCase {
     }
 
     func testOnlyTheMediaControlsAreNotMicrophoneUse() {
-        XCTAssertFalse(SensorMonitor.isMicrophoneUse("com.apple.MediaRemoteUIService"))
-        XCTAssertTrue(SensorMonitor.isMicrophoneUse("com.apple.VoiceMemos")) // other Apple apps still show
-        XCTAssertTrue(SensorMonitor.isMicrophoneUse("us.zoom.xos"))
-        XCTAssertTrue(SensorMonitor.isMicrophoneUse(nil))                    // so do unknown ones
+        let isUse = SensorMonitor.isMicrophoneUse(executable:)
+        XCTAssertFalse(isUse("/System/Library/CoreServices/MediaRemoteUIService.app/Contents/MacOS/MediaRemoteUIService"))
+        // An app that copies their name or ID still shows.
+        XCTAssertTrue(isUse("/Applications/MediaRemoteUIService.app/Contents/MacOS/MediaRemoteUIService"))
+        XCTAssertTrue(isUse("/System/Applications/VoiceMemos.app/Contents/MacOS/VoiceMemos")) // so do other Apple apps
+        XCTAssertTrue(isUse(nil))                                                             // and unknown ones
+    }
+
+    func testExecutablePath() {
+        XCTAssertEqual(SensorMonitor.executablePath(1), "/sbin/launchd")
+        XCTAssertNil(SensorMonitor.executablePath(-1))
     }
 }

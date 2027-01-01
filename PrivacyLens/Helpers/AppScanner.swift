@@ -45,8 +45,12 @@ enum AppScanner {
     /// Changes when an app is added or removed: the cheap signal for a new scan.
     /// An app still being copied counts once its Info.plist is there.
     static var appPaths: Set<String> {
-        Set(directories.flatMap(contents).filter { $0.pathExtension == "app" }.map(\.path)
-            .filter { FileManager.default.fileExists(atPath: $0 + "/Contents/Info.plist") })
+        Set(directories.flatMap(contents).filter { $0.pathExtension == "app" }.map(\.path).filter(hasInfoPlist))
+    }
+
+    /// iPhone and iPad apps keep it in the app that `WrappedBundle` links to.
+    static func hasInfoPlist(_ app: String) -> Bool {
+        ["/Contents/Info.plist", "/WrappedBundle/Info.plist"].contains { FileManager.default.fileExists(atPath: app + $0) }
     }
 
     private static func makeApp(from url: URL) -> InstalledApp? {
